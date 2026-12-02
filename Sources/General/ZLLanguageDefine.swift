@@ -227,6 +227,12 @@ public struct ZLLocalLanguageKey: Hashable {
     
     /// Done (完成)
     public static let editFinish = ZLLocalLanguageKey(rawValue: "editFinish")
+
+    /// Brush size (画笔粗细)
+    public static let brushWidth = ZLLocalLanguageKey(rawValue: "brushWidth")
+
+    /// Transparency (透明度)
+    public static let brushTransparency = ZLLocalLanguageKey(rawValue: "brushTransparency")
     
     /// Undo (还原)
     public static let revert = ZLLocalLanguageKey(rawValue: "revert")

@@ -92,6 +92,7 @@
 		FDE374252AC1AE3700BA7DA0 /* ZLPaths.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDE374242AC1AE3700BA7DA0 /* ZLPaths.swift */; };
 		FDF7790B2AC1700F00001015 /* ZLEditorManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDF7790A2AC1700F00001015 /* ZLEditorManager.swift */; };
 		FDE100012F00000100000003 /* ZLDrawCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDE100012F00000100000004 /* ZLDrawCanvasView.swift */; };
+		FDE100012F00000100000007 /* ZLBrushControlsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDE100012F00000100000008 /* ZLBrushControlsView.swift */; };
 		FDE100012F00000100000005 /* ZLDrawTouchCollector.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDE100012F00000100000006 /* ZLDrawTouchCollector.swift */; };
 /* End PBXBuildFile section */
 
@@ -184,6 +185,7 @@
 		FDE374242AC1AE3700BA7DA0 /* ZLPaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZLPaths.swift; sourceTree = "<group>"; };
 		FDF7790A2AC1700F00001015 /* ZLEditorManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZLEditorManager.swift; sourceTree = "<group>"; };
 		FDE100012F00000100000004 /* ZLDrawCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZLDrawCanvasView.swift; sourceTree = "<group>"; };
+		FDE100012F00000100000008 /* ZLBrushControlsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZLBrushControlsView.swift; sourceTree = "<group>"; };
 		FDE100012F00000100000006 /* ZLDrawTouchCollector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZLDrawTouchCollector.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -353,6 +355,7 @@
 				FDE374242AC1AE3700BA7DA0 /* ZLPaths.swift */,
 				FDF7790A2AC1700F00001015 /* ZLEditorManager.swift */,
 				FDE100012F00000100000004 /* ZLDrawCanvasView.swift */,
+				FDE100012F00000100000008 /* ZLBrushControlsView.swift */,
 				FDE100012F00000100000006 /* ZLDrawTouchCollector.swift */,
 			);
 			path = Edit;
@@ -469,6 +472,7 @@
 				FDC6B5FD273B6E1C00973E43 /* ZLCameraConfiguration.swift in Sources */,
 				FDF7790B2AC1700F00001015 /* ZLEditorManager.swift in Sources */,
 				FDE100012F00000100000003 /* ZLDrawCanvasView.swift in Sources */,
+				FDE100012F00000100000007 /* ZLBrushControlsView.swift in Sources */,
 				FDE100012F00000100000005 /* ZLDrawTouchCollector.swift in Sources */,
 				E4D046F22500A361000BAEC2 /* ZLPhotoPreviewPopInteractiveTransition.swift in Sources */,
 				FD047629276C7C1C00A93FA3 /* ZLAdjustSlider.swift in Sources */,

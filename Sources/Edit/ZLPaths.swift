@@ -57,7 +57,8 @@ public class ZLDrawPath: NSObject {
     
     var path: UIBezierPath
 
-    var strokeColor: UIColor { pathColor }
+    let previewColor: CGColor
+    let previewOpacity: Float
 
     var renderBounds: CGRect {
         let radius = max(path.lineWidth, bgPath.lineWidth) / 2
@@ -74,6 +75,9 @@ public class ZLDrawPath: NSObject {
     
     init(pathColor: UIColor, pathWidth: CGFloat, defaultLinePath: CGFloat, ratio: CGFloat, startPoint: CGPoint) {
         self.pathColor = pathColor
+        let color = pathColor.cgColor
+        previewOpacity = Float(color.alpha)
+        previewColor = color.alpha < 1 ? color.copy(alpha: 1) ?? color : color
         self.pathWidth = pathWidth
         self.defaultLinePath = defaultLinePath
         self.ratio = ratio

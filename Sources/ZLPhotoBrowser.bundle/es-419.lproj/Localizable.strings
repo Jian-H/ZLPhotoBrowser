@@ -83,3 +83,5 @@
 
 "noTitleAlbumListPlaceholder" = "Todas las fotos";
 "textStickerRemoveTips" = "Arrastra aquí para eliminar";
+"brushWidth" = "Grosor";
+"brushTransparency" = "Transparencia";

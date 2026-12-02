@@ -2,6 +2,16 @@
 
 -----
 
+## [5.0.9](https://github.com/Jian-H/ZLPhotoBrowser/releases/tag/5.0.9) (2026-12-02)
+### Add
+* Added stroke width and transparency adjustments to the image editor in a single-row brush panel with a shared live preview.
+* Captured brush settings for each stroke so undo, redo, and exported images preserve its appearance.
+
+### Fix
+* Kept translucent stroke previews uniform where actual and predicted touch samples meet.
+
+---
+
 ## [5.0.8](https://github.com/Jian-H/ZLPhotoBrowser/releases/tag/5.0.8) (2026-11-13)
 ### Fix
 * Fixed cumulative doodle stroke drift and splitting at tile boundaries while drawing additional strokes.

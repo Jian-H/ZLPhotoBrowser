@@ -83,3 +83,5 @@
 
 "noTitleAlbumListPlaceholder" = "جميع الصور";
 "textStickerRemoveTips" = "اسحب هنا للإزالة";
+"brushWidth" = "السُمك";
+"brushTransparency" = "الشفافية";

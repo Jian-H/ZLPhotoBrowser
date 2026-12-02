@@ -389,6 +389,208 @@ final class ZLPhotoBrowserTests: XCTestCase {
         XCTAssertGreaterThan(alpha(in: redoneImage, at: CGPoint(x: 20, y: 20)), 0)
     }
 
+    func testSharedBrushSampleIsReadyBeforeLayoutAndUpdatesInBothModes() throws {
+        let control = ZLBrushControlsView()
+        control.isHidden = true
+        let stack = try XCTUnwrap(control.subviews.compactMap { $0 as? UIStackView }.first)
+        let mode = try XCTUnwrap(stack.arrangedSubviews.first as? UIStackView)
+        let widthButton = try XCTUnwrap(mode.arrangedSubviews.first as? UIButton)
+        let transparencyButton = try XCTUnwrap(mode.arrangedSubviews.last as? UIButton)
+        let changeMode = try XCTUnwrap(transparencyButton.actions(forTarget: control, forControlEvent: .touchUpInside)?.first)
+        let sample = try XCTUnwrap(stack.arrangedSubviews.last)
+        let backdrop = try XCTUnwrap(sample.layer.sublayers?.last)
+        let stroke = try XCTUnwrap(backdrop.sublayers?.last)
+
+        control.update(width: 6, transparency: 0, strokeColor: .red)
+        XCTAssertEqual(stroke.bounds.height, 6)
+        XCTAssertEqual(stroke.backgroundColor, UIColor.red.cgColor)
+        XCTAssertFalse(control.widthSlider.isHidden)
+        XCTAssertTrue(control.transparencySlider.isHidden)
+        XCTAssertTrue(widthButton.accessibilityTraits.contains(.selected))
+        XCTAssertFalse(transparencyButton.accessibilityTraits.contains(.selected))
+        XCTAssertNotNil(widthButton.image(for: .normal))
+        XCTAssertNotNil(transparencyButton.image(for: .normal))
+        XCTAssertEqual(widthButton.accessibilityLabel, localLanguageTextValue(.brushWidth))
+        XCTAssertEqual(transparencyButton.accessibilityLabel, localLanguageTextValue(.brushTransparency))
+
+        control.frame = CGRect(x: 0, y: 0, width: 280, height: ZLBrushControlsView.height)
+        control.layoutIfNeeded()
+        control.isHidden = false
+        XCTAssertEqual(control.bounds.height, 44)
+        XCTAssertEqual(mode.bounds.height, control.bounds.height)
+        XCTAssertEqual(mode.layer.cornerRadius, control.layer.cornerRadius)
+        XCTAssertEqual(widthButton.bounds.size, CGSize(width: 44, height: 44))
+        XCTAssertEqual(transparencyButton.bounds.size, CGSize(width: 44, height: 44))
+        XCTAssertTrue(sample.bounds.contains(backdrop.frame))
+
+        control.update(width: 2, transparency: 0, strokeColor: .red)
+        let swatchFrame = backdrop.frame
+        XCTAssertEqual(stroke.bounds.height, 2)
+
+        control.perform(NSSelectorFromString(changeMode), with: transparencyButton)
+        XCTAssertTrue(control.widthSlider.isHidden)
+        XCTAssertFalse(control.transparencySlider.isHidden)
+        XCTAssertFalse(widthButton.accessibilityTraits.contains(.selected))
+        XCTAssertTrue(transparencyButton.accessibilityTraits.contains(.selected))
+        XCTAssertEqual(backdrop.frame, swatchFrame)
+
+        let translucentRed = UIColor.red.withAlphaComponent(0.75)
+        control.update(width: 2, transparency: 0.25, strokeColor: translucentRed)
+        XCTAssertEqual(backdrop.frame, swatchFrame)
+        XCTAssertEqual(stroke.backgroundColor, translucentRed.cgColor)
+
+        control.perform(NSSelectorFromString(changeMode), with: widthButton)
+        XCTAssertEqual(backdrop.frame, swatchFrame)
+        XCTAssertEqual(stroke.backgroundColor, translucentRed.cgColor)
+        XCTAssertEqual(control.widthSlider.value, 2)
+        XCTAssertEqual(control.transparencySlider.value, 0.25)
+        XCTAssertEqual(
+            control.transparencySlider.accessibilityValue,
+            NumberFormatter.localizedString(from: NSNumber(value: 0.25), number: .percent)
+        )
+        XCTAssertTrue(sample.bounds.contains(backdrop.frame))
+    }
+
+    func testBrushWidthSliderAppliesTheSelectedWidthAtStrokeStart() throws {
+        let editor = makeEditor()
+        let tools = try XCTUnwrap(editor.bottomShadowView.subviews.compactMap { $0 as? UICollectionView }.first)
+        let drawIndex = try XCTUnwrap(ZLPhotoConfiguration.default().editImageConfiguration.tools.firstIndex(of: .draw))
+        editor.collectionView(tools, didSelectItemAt: IndexPath(item: drawIndex, section: 0))
+
+        let control = try XCTUnwrap(editor.view.subviews.compactMap { $0 as? ZLBrushControlsView }.first)
+        let collector = try XCTUnwrap(editor.view.gestureRecognizers?.compactMap { $0 as? ZLDrawTouchCollector }.first)
+        let canvas = try XCTUnwrap(editor.mainScrollView.subviews.flatMap { $0.subviews }.compactMap { $0 as? ZLDrawCanvasView }.first)
+        let touch = LocatedTouch(referenceView: editor.view)
+
+        XCTAssertEqual(control.widthSlider.value, 6)
+        let changeWidth = try XCTUnwrap(control.widthSlider.actions(forTarget: editor, forControlEvent: .valueChanged)?.first)
+        control.widthSlider.value = 2
+        editor.perform(NSSelectorFromString(changeWidth), with: control.widthSlider)
+        XCTAssertFalse(editor.undoBtn.isEnabled)
+
+        touch.testLocation = CGPoint(x: 160, y: 200)
+        collector.began?([touch], [])
+        control.widthSlider.value = 20
+        editor.perform(NSSelectorFromString(changeWidth), with: control.widthSlider)
+        collector.ended?([touch], [])
+
+        touch.testLocation = CGPoint(x: 160, y: 320)
+        collector.began?([touch], [])
+        collector.ended?([touch], [])
+        XCTAssertEqual(editor.drawLineWidth, 20)
+
+        let image = try XCTUnwrap(canvas.imageSnapshot())
+        XCTAssertGreaterThan(alpha(in: image, at: CGPoint(x: 300, y: 375)), 0)
+        XCTAssertEqual(alpha(in: image, at: CGPoint(x: 310, y: 375)), 0)
+        XCTAssertGreaterThan(alpha(in: image, at: CGPoint(x: 310, y: 600)), 0)
+    }
+
+    func testBrushSlidersReserveTheirTouchAreasOnlyInBrushMode() throws {
+        let editor = makeEditor()
+        let tools = try XCTUnwrap(editor.bottomShadowView.subviews.compactMap { $0 as? UICollectionView }.first)
+        let drawIndex = try XCTUnwrap(ZLPhotoConfiguration.default().editImageConfiguration.tools.firstIndex(of: .draw))
+        let drawItem = IndexPath(item: drawIndex, section: 0)
+        let control = try XCTUnwrap(editor.view.subviews.compactMap { $0 as? ZLBrushControlsView }.first)
+        XCTAssertTrue(control.isHidden)
+
+        editor.drawLineWidth = 12
+        editor.collectionView(tools, didSelectItemAt: drawItem)
+        editor.view.layoutIfNeeded()
+        XCTAssertFalse(control.isHidden)
+        XCTAssertEqual(control.widthSlider.value, 12)
+        XCTAssertEqual(control.transparencySlider.value, 0)
+        XCTAssertEqual(control.transparencySlider.maximumValue, 0.95)
+        let touch = LocatedTouch(referenceView: editor.view)
+        let gestures = try XCTUnwrap(editor.view.gestureRecognizers)
+        let stack = try XCTUnwrap(control.subviews.compactMap { $0 as? UIStackView }.first)
+        let mode = try XCTUnwrap(stack.arrangedSubviews.first as? UIStackView)
+        let modeButtons = mode.arrangedSubviews.compactMap { $0 as? UIButton }
+        XCTAssertEqual(modeButtons.count, 2)
+        for (button, slider) in zip(modeButtons, [control.widthSlider, control.transparencySlider]) {
+            let changeMode = try XCTUnwrap(button.actions(forTarget: control, forControlEvent: .touchUpInside)?.first)
+            control.perform(NSSelectorFromString(changeMode), with: button)
+            for interactiveView in [button, slider] {
+                let center = CGPoint(x: interactiveView.bounds.midX, y: interactiveView.bounds.midY)
+                touch.testLocation = editor.view.convert(center, from: interactiveView)
+                let hitView = editor.view.hitTest(touch.testLocation, with: nil)
+                XCTAssertTrue(hitView?.isDescendant(of: interactiveView) == true)
+                for gesture in gestures {
+                    XCTAssertFalse(editor.gestureRecognizer(gesture, shouldReceive: touch))
+                }
+            }
+        }
+
+        let toggleEraser = try XCTUnwrap(editor.eraserBtn.actions(forTarget: editor, forControlEvent: .touchUpInside)?.first)
+        editor.perform(NSSelectorFromString(toggleEraser))
+        XCTAssertTrue(control.isHidden)
+        editor.perform(NSSelectorFromString(toggleEraser))
+        XCTAssertFalse(control.isHidden)
+        XCTAssertEqual(control.widthSlider.value, 12)
+
+        editor.collectionView(tools, didSelectItemAt: drawItem)
+        XCTAssertTrue(control.isHidden)
+        for gesture in gestures {
+            XCTAssertTrue(editor.gestureRecognizer(gesture, shouldReceive: touch))
+        }
+    }
+
+    func testBrushTransparencyIsCapturedPerStrokeAndRestoredByRedo() throws {
+        let editor = makeEditor()
+        let tools = try XCTUnwrap(editor.bottomShadowView.subviews.compactMap { $0 as? UICollectionView }.first)
+        let drawIndex = try XCTUnwrap(ZLPhotoConfiguration.default().editImageConfiguration.tools.firstIndex(of: .draw))
+        editor.collectionView(tools, didSelectItemAt: IndexPath(item: drawIndex, section: 0))
+
+        let control = try XCTUnwrap(editor.view.subviews.compactMap { $0 as? ZLBrushControlsView }.first)
+        let collector = try XCTUnwrap(editor.view.gestureRecognizers?.compactMap { $0 as? ZLDrawTouchCollector }.first)
+        let canvas = try XCTUnwrap(editor.mainScrollView.subviews.flatMap { $0.subviews }.compactMap { $0 as? ZLDrawCanvasView }.first)
+        let changeTransparency = try XCTUnwrap(control.transparencySlider.actions(forTarget: editor, forControlEvent: .valueChanged)?.first)
+        let touch = LocatedTouch(referenceView: editor.view)
+
+        touch.testLocation = CGPoint(x: 160, y: 200)
+        collector.began?([touch], [])
+        control.transparencySlider.value = 0.25
+        editor.perform(NSSelectorFromString(changeTransparency), with: control.transparencySlider)
+        XCTAssertFalse(editor.undoBtn.isEnabled)
+        collector.ended?([touch], [])
+
+        touch.testLocation = CGPoint(x: 160, y: 320)
+        collector.began?([touch], [])
+        collector.ended?([touch], [])
+
+        let first = CGPoint(x: 300, y: 375)
+        let second = CGPoint(x: 300, y: 600)
+        let snapshot = try XCTUnwrap(canvas.imageSnapshot())
+        XCTAssertEqual(alpha(in: snapshot, at: first), 255)
+        XCTAssertEqual(Double(alpha(in: snapshot, at: second)), 191.25, accuracy: 1)
+
+        let undo = try XCTUnwrap(editor.undoBtn.actions(forTarget: editor, forControlEvent: .touchUpInside)?.first)
+        let redo = try XCTUnwrap(editor.redoBtn.actions(forTarget: editor, forControlEvent: .touchUpInside)?.first)
+        editor.perform(NSSelectorFromString(undo))
+        XCTAssertEqual(alpha(in: try XCTUnwrap(canvas.imageSnapshot()), at: second), 0)
+        editor.perform(NSSelectorFromString(redo))
+        XCTAssertEqual(Double(alpha(in: try XCTUnwrap(canvas.imageSnapshot()), at: second)), 191.25, accuracy: 1)
+    }
+
+    func testTranslucentPreviewKeepsUniformOpacityWherePredictionJoins() {
+        let size = CGSize(width: 72, height: 60)
+        let canvas = ZLDrawCanvasView(frame: CGRect(origin: .zero, size: size))
+        canvas.layoutIfNeeded()
+        canvas.rebuild(paths: [], size: size)
+        let path = ZLDrawPath(
+            pathColor: .red.withAlphaComponent(0.5), pathWidth: 8, defaultLinePath: 0,
+            ratio: 1, startPoint: CGPoint(x: 10, y: 30)
+        )
+        path.addLine(to: CGPoint(x: 35, y: 30))
+        canvas.showPreview(path, predictedPath: path.predictedPath(adding: [CGPoint(x: 60, y: 30)]))
+
+        let image = UIGraphicsImageRenderer(size: size).image { context in
+            canvas.layer.render(in: context.cgContext)
+        }
+        for x in [20, 35, 50] {
+            XCTAssertEqual(Double(alpha(in: image, at: CGPoint(x: x, y: 30))), 127.5, accuracy: 1)
+        }
+    }
+
     private func makeEditor(editModel: ZLEditImageModel? = nil) -> ZLEditImageViewController {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -405,6 +607,11 @@ final class ZLPhotoBrowserTests: XCTestCase {
     }
 
     static var allTests = [
+        ("testSharedBrushSampleIsReadyBeforeLayoutAndUpdatesInBothModes", testSharedBrushSampleIsReadyBeforeLayoutAndUpdatesInBothModes),
+        ("testBrushWidthSliderAppliesTheSelectedWidthAtStrokeStart", testBrushWidthSliderAppliesTheSelectedWidthAtStrokeStart),
+        ("testBrushSlidersReserveTheirTouchAreasOnlyInBrushMode", testBrushSlidersReserveTheirTouchAreasOnlyInBrushMode),
+        ("testBrushTransparencyIsCapturedPerStrokeAndRestoredByRedo", testBrushTransparencyIsCapturedPerStrokeAndRestoredByRedo),
+        ("testTranslucentPreviewKeepsUniformOpacityWherePredictionJoins", testTranslucentPreviewKeepsUniformOpacityWherePredictionJoins),
         ("testCommittingStrokesDoesNotResampleExistingInkOrSplitTileSeams", testCommittingStrokesDoesNotResampleExistingInkOrSplitTileSeams),
         ("testRebuildUpdatesEdgeTilesWhenSizeChangesWithinTheSameGrid", testRebuildUpdatesEdgeTilesWhenSizeChangesWithinTheSameGrid),
         ("testDrawingCollectorAndRootGesturesRejectButtonTouchesAtTouchDown", testDrawingCollectorAndRootGesturesRejectButtonTouchesAtTouchDown),

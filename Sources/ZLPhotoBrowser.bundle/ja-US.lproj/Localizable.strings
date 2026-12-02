@@ -83,3 +83,5 @@
 
 "noTitleAlbumListPlaceholder" = "画像すべて";
 "textStickerRemoveTips" = "ここにドラッグして削除します";
+"brushWidth" = "太さ";
+"brushTransparency" = "透明度";

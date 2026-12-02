@@ -83,3 +83,5 @@
 
 "noTitleAlbumListPlaceholder" = "所有照片";
 "textStickerRemoveTips" = "拖到此處刪除";
+"brushWidth" = "粗細";
+"brushTransparency" = "透明度";

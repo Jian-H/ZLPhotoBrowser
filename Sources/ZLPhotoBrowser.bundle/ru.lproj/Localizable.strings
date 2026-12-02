@@ -83,3 +83,5 @@
 
 "noTitleAlbumListPlaceholder" = "Все фотографии";
 "textStickerRemoveTips" = "Перетащите сюда, чтобы удалить";
+"brushWidth" = "Размер";
+"brushTransparency" = "Прозрачность";

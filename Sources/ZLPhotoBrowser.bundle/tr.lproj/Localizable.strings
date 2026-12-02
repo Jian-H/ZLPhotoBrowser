@@ -83,3 +83,5 @@
 
 "noTitleAlbumListPlaceholder" = "Tüm Fotoğraflar";
 "textStickerRemoveTips" = "Kaldırmak için buraya sürükleyin";
+"brushWidth" = "Kalınlık";
+"brushTransparency" = "Saydamlık";

@@ -44,6 +44,7 @@ final class ZLDrawCanvasView: UIView {
         }
     }
 
+    private let previewGroup = CALayer()
     private let previewLayer = CAShapeLayer()
     private let predictedPreviewLayer = CAShapeLayer()
     private var renderSize: CGSize = .zero
@@ -64,8 +65,10 @@ final class ZLDrawCanvasView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         isUserInteractionEnabled = true
-        layer.addSublayer(previewLayer)
-        layer.addSublayer(predictedPreviewLayer)
+        previewGroup.allowsGroupOpacity = true
+        layer.addSublayer(previewGroup)
+        previewGroup.addSublayer(previewLayer)
+        previewGroup.addSublayer(predictedPreviewLayer)
         displayLinkTarget.canvas = self
         for previewLayer in [previewLayer, predictedPreviewLayer] {
             previewLayer.anchorPoint = .zero
@@ -85,6 +88,7 @@ final class ZLDrawCanvasView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         layoutTiles()
+        previewGroup.frame = bounds
         for previewLayer in [previewLayer, predictedPreviewLayer] {
             previewLayer.bounds = bounds
             previewLayer.position = .zero
@@ -108,6 +112,8 @@ final class ZLDrawCanvasView: UIView {
 
         let scale = displayScale
         let transform = CGAffineTransform(scaleX: scale, y: scale)
+        // The actual and predicted paths share a rounded cap, so fade them as one stroke.
+        previewGroup.opacity = path.previewOpacity
         previewLayer.setAffineTransform(transform)
         predictedPreviewLayer.setAffineTransform(transform)
         if path.sampledPointCount == 1 {
@@ -119,15 +125,15 @@ final class ZLDrawCanvasView: UIView {
                 clockwise: true
             )
             previewLayer.strokeColor = UIColor.clear.cgColor
-            previewLayer.fillColor = path.strokeColor.cgColor
+            previewLayer.fillColor = path.previewColor
             previewLayer.path = dot.cgPath
         } else {
-            previewLayer.strokeColor = path.strokeColor.cgColor
+            previewLayer.strokeColor = path.previewColor
             previewLayer.fillColor = UIColor.clear.cgColor
             previewLayer.lineWidth = path.path.lineWidth
             previewLayer.path = path.path.cgPath
         }
-        predictedPreviewLayer.strokeColor = path.strokeColor.cgColor
+        predictedPreviewLayer.strokeColor = path.previewColor
         predictedPreviewLayer.fillColor = UIColor.clear.cgColor
         predictedPreviewLayer.lineWidth = predictedPath?.lineWidth ?? path.path.lineWidth
         predictedPreviewLayer.path = predictedPath?.cgPath

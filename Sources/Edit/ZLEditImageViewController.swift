@@ -173,6 +173,8 @@ open class ZLEditImageViewController: UIViewController {
     }()
     
     private var drawColorCollectionView: UICollectionView?
+
+    private var brushControlsView: ZLBrushControlsView?
     
     private var filterCollectionView: UICollectionView?
     
@@ -182,7 +184,19 @@ open class ZLEditImageViewController: UIViewController {
     
     private let drawColors: [UIColor]
     
-    private var currentDrawColor = ZLPhotoConfiguration.default().editImageConfiguration.defaultDrawColor
+    private var currentDrawColor = ZLPhotoConfiguration.default().editImageConfiguration.defaultDrawColor {
+        didSet { updateBrushControls() }
+    }
+
+    private var currentDrawTransparency: Float = 0 {
+        didSet { updateBrushControls() }
+    }
+
+    private var currentDrawStrokeColor: UIColor {
+        guard currentDrawTransparency > 0 else { return currentDrawColor }
+        let opacity = 1 - CGFloat(currentDrawTransparency)
+        return currentDrawColor.withAlphaComponent(currentDrawColor.cgColor.alpha * opacity)
+    }
     
     private var drawPaths: [ZLDrawPath]
     
@@ -419,7 +433,9 @@ open class ZLEditImageViewController: UIViewController {
     
     @objc public lazy var ashbinImgView = UIImageView(image: .zl.getImage("zl_ashbin"), highlightedImage: .zl.getImage("zl_ashbin_open"))
     
-    @objc public var drawLineWidth: CGFloat = 6
+    @objc public var drawLineWidth: CGFloat = 6 {
+        didSet { updateBrushControls() }
+    }
     
     @objc public var mosaicLineWidth: CGFloat = 25
     
@@ -634,10 +650,23 @@ open class ZLEditImageViewController: UIViewController {
         bottomShadowView.frame = CGRect(x: 0, y: windowBounds.height - 150 - insets.bottom, width: windowBounds.width, height: 150 + insets.bottom)
         bottomShadowLayer.frame = bottomShadowView.bounds
         
-        eraserBtn.frame = CGRect(x: 20, y: 30 + (drawColViewH - 36) / 2, width: 36, height: 36)
+        let drawColorRowY: CGFloat = 30
+        let brushControlHeight = ZLBrushControlsView.height
+        let brushLeft = max(20, insets.left)
+        let brushRight = max(20, insets.right)
+        let availableBrushWidth = max(0, windowBounds.width - brushLeft - brushRight)
+        let brushControlWidth = min(availableBrushWidth, 360)
+        brushControlsView?.frame = CGRect(
+            x: brushLeft + (availableBrushWidth - brushControlWidth) / 2,
+            y: bottomShadowView.frame.minY + drawColorRowY - 6 - brushControlHeight,
+            width: brushControlWidth,
+            height: brushControlHeight
+        )
+
+        eraserBtn.frame = CGRect(x: 20, y: drawColorRowY + (drawColViewH - 36) / 2, width: 36, height: 36)
         eraserBtnBgBlurView.frame = eraserBtn.frame
         eraserLineView.frame = CGRect(x: eraserBtn.zl.right + 11, y: eraserBtn.frame.midY - 10, width: 1, height: 20)
-        drawColorCollectionView?.frame = CGRect(x: eraserLineView.zl.right + 11, y: 30, width: view.zl.width - eraserLineView.zl.right - 31, height: drawColViewH)
+        drawColorCollectionView?.frame = CGRect(x: eraserLineView.zl.right + 11, y: drawColorRowY, width: view.zl.width - eraserLineView.zl.right - 31, height: drawColViewH)
         
         adjustCollectionView?.frame = CGRect(x: 20, y: 20, width: windowBounds.width - 40, height: adjustColViewH)
         if ZLPhotoUIConfiguration.default().adjustSliderType == .vertical {
@@ -840,6 +869,14 @@ open class ZLEditImageViewController: UIViewController {
             
             ZLDrawColorCell.zl.register(drawCV)
             drawColorCollectionView = drawCV
+
+            let brushControls = ZLBrushControlsView()
+            brushControls.isHidden = true
+            brushControls.widthSlider.addTarget(self, action: #selector(brushWidthChanged(_:)), for: .valueChanged)
+            brushControls.transparencySlider.addTarget(self, action: #selector(brushTransparencyChanged(_:)), for: .valueChanged)
+            view.addSubview(brushControls)
+            brushControlsView = brushControls
+            updateBrushControls()
         }
         
         if tools.contains(.filter) {
@@ -1024,12 +1061,29 @@ open class ZLEditImageViewController: UIViewController {
     @objc private func eraserBtnClick() {
         switchEraserBtnStatus(!eraserBtn.isSelected)
     }
+
+    @objc private func brushWidthChanged(_ slider: UISlider) {
+        drawLineWidth = CGFloat(slider.value)
+    }
+
+    @objc private func brushTransparencyChanged(_ slider: UISlider) {
+        currentDrawTransparency = slider.value
+    }
+
+    private func updateBrushControls() {
+        brushControlsView?.update(
+            width: drawLineWidth,
+            transparency: currentDrawTransparency,
+            strokeColor: currentDrawStrokeColor
+        )
+    }
     
     private func switchEraserBtnStatus(_ isSelected: Bool, reloadData: Bool = true) {
         guard eraserBtn.isSelected != isSelected else { return }
         
         eraserBtn.isSelected = isSelected
         eraserBtnBgBlurView.isHidden = !isSelected
+        brushControlsView?.isHidden = isSelected || eraserBtn.isHidden
         
         if reloadData {
             drawColorCollectionView?.reloadData()
@@ -1160,6 +1214,7 @@ open class ZLEditImageViewController: UIViewController {
         eraserBtnBgBlurView.isHidden = hidden || !eraserBtn.isSelected
         eraserLineView.isHidden = hidden
         drawColorCollectionView?.isHidden = hidden
+        brushControlsView?.isHidden = hidden || eraserBtn.isSelected
     }
     
     private func setFilterViews(hidden: Bool) {
@@ -1477,19 +1532,14 @@ open class ZLEditImageViewController: UIViewController {
         }
         topShadowView.layer.removeAllAnimations()
         bottomShadowView.layer.removeAllAnimations()
+        brushControlsView?.layer.removeAllAnimations()
         adjustSlider?.layer.removeAllAnimations()
-        if flag {
-            UIView.animate(withDuration: 0.25) {
-                self.topShadowView.alpha = 1
-                self.bottomShadowView.alpha = 1
-                self.adjustSlider?.alpha = 1
-            }
-        } else {
-            UIView.animate(withDuration: 0.25) {
-                self.topShadowView.alpha = 0
-                self.bottomShadowView.alpha = 0
-                self.adjustSlider?.alpha = 0
-            }
+        let alpha: CGFloat = flag ? 1 : 0
+        UIView.animate(withDuration: 0.25) {
+            self.topShadowView.alpha = alpha
+            self.bottomShadowView.alpha = alpha
+            self.brushControlsView?.alpha = alpha
+            self.adjustSlider?.alpha = alpha
         }
     }
     
@@ -1730,7 +1780,7 @@ open class ZLEditImageViewController: UIViewController {
             in: view,
             controls: [
                 cancelBtn, undoBtn, redoBtn, doneBtn, eraserBtn,
-                editToolCollectionView, drawColorCollectionView,
+                editToolCollectionView, drawColorCollectionView, brushControlsView,
                 filterCollectionView, adjustCollectionView, adjustSlider
             ].compactMap { $0 }
         )
@@ -1814,7 +1864,7 @@ open class ZLEditImageViewController: UIViewController {
         let referenceLength = editImage.size.width / editImage.size.height > 1 ? size.height : size.width
         let imageScale = ZLEditImageViewController.maxDrawLineImageWidth / referenceLength
         return ZLDrawPath(
-            pathColor: currentDrawColor,
+            pathColor: currentDrawStrokeColor,
             pathWidth: Self.effectiveDrawLineWidth(
                 configuredWidth: drawLineWidth,
                 zoomScale: mainScrollView.zoomScale
@@ -1972,6 +2022,7 @@ open class ZLEditImageViewController: UIViewController {
         UIView.animate(withDuration: 0.1) {
             self.topShadowView.alpha = 1
             self.bottomShadowView.alpha = 1
+            self.brushControlsView?.alpha = 1
             self.adjustSlider?.alpha = 1
         }
     }

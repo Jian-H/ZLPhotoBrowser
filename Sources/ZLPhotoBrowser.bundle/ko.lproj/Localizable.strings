@@ -83,3 +83,5 @@
 
 "noTitleAlbumListPlaceholder" = "모든 사진";
 "textStickerRemoveTips" = "제거하려면 여기로 드래그하세요";
+"brushWidth" = "굵기";
+"brushTransparency" = "투명도";
